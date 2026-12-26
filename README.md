@@ -5,25 +5,25 @@
 [**Docs →**](https://doctreen.dev) &nbsp;·&nbsp; [**Live demo →**](https://demo.doctreen.dev/docs) &nbsp;·&nbsp; [npm](https://www.npmjs.com/package/doctreen) &nbsp;·&nbsp; [Python](https://github.com/CanDgrmc/doctreen-py) &nbsp;·&nbsp; [PHP](https://github.com/CanDgrmc/doctreen-php) &nbsp;·&nbsp; [Changelog](./CHANGELOG.md) &nbsp;·&nbsp; [Roadmap](https://doctreen.dev/docs/roadmap) &nbsp;·&nbsp; License: MIT
 
 <!-- whatsnew:start -->
-> **What's new in v1.20.0** &nbsp;—&nbsp; **Leading array indices fold to `[]` and the fold lands on the element's field** — `[4].email` is now reported as `field: '[].email'`. **[Read the release notes →](https://github.com/CanDgrmc/doctreen/releases/tag/v1.20.0)**
+> **What's new in v1.21.0** &nbsp;—&nbsp; **Six docs UI themes, chosen with `ui: { theme }`** — `reference` (default), `workbench`, `contract`, `tree`, `path` and `console`. **[Read the release notes →](https://github.com/CanDgrmc/doctreen/releases/tag/v1.21.0)**
 <!-- whatsnew:end -->
 
 DocTreen is a code-first API documentation library for Node.js. Define your route shape once with Zod (or DocTreen's own schema builder) and you get an interactive docs UI, OpenAPI 3.1 export, runnable integration flows, and 422-on-invalid-request validation — for **Express, Fastify, Hono, Koa, and NestJS**. No router rewrite, no separate spec file, no decorator boilerplate on every DTO field.
 
-![DocTreen UI](https://raw.githubusercontent.com/CanDgrmc/doctreen/main/example/ss-1.png)
+![DocTreen UI](https://raw.githubusercontent.com/CanDgrmc/doctreen/main/example/ui-reference.png)
 
 ---
 
 ## What you get
 
-- **Interactive docs UI** at `/docs` — zero-dependency HTML, served by the same Node process
+- **Interactive docs UI** at `/docs` — zero-dependency HTML, served by the same Node process, in six themes (`ui: { theme }`)
 - **OpenAPI 3.1 export** at `/docs/openapi.json` — drop into Scalar, Redoc, Swagger UI, or any spec-driven tool
 - **Runtime validation** — opt in with `validate: true`; invalid requests are rejected with a structured 422 before they reach your handler
 - **Schema drift detection** — sample real traffic, compare against declared schemas, surface mismatches in a UI tab, `/drift.json`, and a CI-ready CLI
 - **Mock server** — `npx doctreen mock --from <url|file>` synthesises a spec-driven fake API with CRUD short-circuits, latency / error injection, and optional Faker
 - **Typed codegen** — `npx doctreen codegen types|client --from <url|file>` emits strict TypeScript declarations and a zero-dependency typed fetch client from your OpenAPI doc
 - **Runnable integration flows** + **Postman Collection v2.1** export
-- **5 adapters** sharing one config object: Express · Fastify · Hono · Koa · NestJS
+- **5 adapters** sharing one config object: Express 4 and 5 · Fastify · Hono · Koa · NestJS
 
 Full feature matrix and comparison with `@nestjs/swagger`, `ts-rest`, and Scalar / Redoc: **[doctreen.dev →](https://doctreen.dev)**
 
@@ -167,13 +167,13 @@ The same contract, implemented twice more. Each is a separate repo with its own 
 
 **[doctreen-php](https://github.com/CanDgrmc/doctreen-php)** &nbsp;·&nbsp; `composer require doctreen/doctreen` — Laravel-first, with Symfony and PSR-15 planned. Early development; its exporter is parity-tested against this package's output.
 
-The contract itself is written down in [`SPEC.md`](./SPEC.md), and the docs UI shares its stylesheet and browser script across all three rather than reproducing them. If your stack spans more than one of these, that is one declaration style, one docs UI and one spec for all of it.
+The contract itself is written down in [`SPEC.md`](./SPEC.md), so a stack that spans more than one of these has one declaration style and one spec for all of it. The Python and PHP packages serve the docs UI as it was in v1.20; themes are Node-only for now.
 
 ---
 
 ## Roadmap
 
-**Shipped:** runtime validation (v1.6) · OpenAPI 3.1 export (v1.7) · security schemes + hidden routes (v1.8) · `headHtml` (v1.9) · schema drift detection (v1.10) · `$ref` dedup, tags, callbacks/webhooks, examples, `lint openapi` (v1.11) · spec-driven mock server (v1.12) · typed TS codegen + fetch client (v1.13) · schema enums/nullable/defaults (v1.14) · validation completeness — path-param schemas, coerce/default write-back, response assertions, status-keyed responses, `defaultErrors`, Zod `$ref` codegen, offline `emit-openapi` (v1.15) · status-aware response validation (v1.16) · drift observability — heartbeat counters, startup route inventory, response drift, spec hashes, release auto-detect (v1.17) · contract-carrying route inventory (v1.18) · readable route inventory — descriptions, header docs and every declared error (v1.19)
+**Shipped:** runtime validation (v1.6) · OpenAPI 3.1 export (v1.7) · security schemes + hidden routes (v1.8) · `headHtml` (v1.9) · schema drift detection (v1.10) · `$ref` dedup, tags, callbacks/webhooks, examples, `lint openapi` (v1.11) · spec-driven mock server (v1.12) · typed TS codegen + fetch client (v1.13) · schema enums/nullable/defaults (v1.14) · validation completeness — path-param schemas, coerce/default write-back, response assertions, status-keyed responses, `defaultErrors`, Zod `$ref` codegen, offline `emit-openapi` (v1.15) · status-aware response validation (v1.16) · drift observability — heartbeat counters, startup route inventory, response drift, spec hashes, release auto-detect (v1.17) · contract-carrying route inventory (v1.18) · readable route inventory — descriptions, header docs and every declared error (v1.19) · array-element drift names (v1.20) · docs UI themes, Express 5, bounded drift store (v1.21)
 
 **Next up:** AI-native endpoints (`/llm.txt`, MCP server) · contract testing & spec diff · `doctreen init` CLI
 

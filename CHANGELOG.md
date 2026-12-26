@@ -4,6 +4,74 @@ All notable changes to this project are documented here. This file follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.21.0] — 2026-12-26
+
+The docs page becomes themeable, Express 5 works, and the drift store stops
+growing with whatever field names a client sends.
+
+**Upgrading.** There is no API change to make, but three things look different
+afterwards: the page opens in a light theme (set `ui.theme` to choose another),
+custom CSS in `headHtml` that targets the old class names no longer matches
+anything, and drift counters ignore undeclared fields past the 20th in one
+request.
+
+### Added
+
+- **Six docs UI themes, chosen with `ui: { theme }`** — `reference` (default),
+  `workbench`, `contract`, `tree`, `path` and `console`.
+
+  ```js
+  expressAdapter(app, { ui: { theme: 'workbench' } });
+  ```
+
+  The setting is the default a reader starts with. They can switch from the
+  page, and their pick is kept in their own browser. Works on all five
+  adapters. An unknown name warns and falls back to `reference`.
+
+- **Send a request from the page.** The `console` theme fills in path, query,
+  body and header values, calls the API from the reader's browser on the page's
+  own origin, and compares the reply with the documented schema. These are real
+  requests, `DELETE` included; keep that in mind when serving docs publicly.
+- **Linkable pages.** The open route, flow or drift entry is in the URL hash.
+- **Drift page shows the last 7 days**, which half of the contract each field
+  belongs to, and the sampling rate behind the numbers.
+- **`fieldDetails` and `otherFields` in the drift report.** `fieldDetails`
+  holds the latest issue seen on each field, so what went wrong is still known
+  after its sample has rotated out. `otherFields` counts occurrences past the
+  new per-route name limit. Both are optional for custom stores.
+- A plain route list for clients without JavaScript.
+
+### Changed
+
+- The page is rendered in the browser from one data payload. Its markup and
+  class names are new; `headHtml` still comes last in `<head>`, and colours are
+  custom properties on `:root` (`--accent`, `--bg`, `--ink`, …).
+- Flow Creator and the flow guide have their own views under **Flows**.
+- **Drift events are bounded** — at most 20 undeclared fields and 200 issues of
+  each other kind per event, and field names are cut at 128 characters.
+  `onDrift`, webhooks and custom stores receive the bounded event. `total` and
+  `kinds` follow, so a CI threshold on them may see lower numbers for requests
+  with many unknown fields.
+
+### Fixed
+
+- **Express 5: the first introspection pass crashed** with `Cannot read
+  properties of undefined (reading 'fast_slash')` on any app with a middleware
+  or a sub-router. Mounted routers are documented under their full path on
+  every 5.x release. A router mounted on a RegExp is listed without its prefix,
+  with a warning.
+- **The in-memory drift store kept a counter for every field name it was ever
+  sent.** Names come from request bodies, so a client could grow the process
+  at will: 100 recorded 100 KB bodies cost about 90 MB, now under 1 MB. A route
+  tracks 200 names per issue kind. The dedup window and the console warnings
+  are capped as well.
+- Express 4 documented a router mounted at `/api/v1.0` as `/api/v1\.0`, in the
+  UI, the OpenAPI export and the route inventory. The corrected path changes
+  `contractHash` and `docHash` once for apps with such a mount.
+- A route description containing `</script>` broke the docs page.
+- Zod validators were serialised into the docs page.
+- A drifted field named `constructor` turned its counter into a string.
+
 ## [1.20.0] — 2026-11-10
 
 Response drift on an array-rooted response names the field that drifted

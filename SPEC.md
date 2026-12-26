@@ -8,9 +8,10 @@ declared schema, the shape of a discovered route, the shape of a validation fail
 the shape of a drift event. It is deliberately not an API reference — it says what the
 *values* look like, not what functions exist.
 
-It exists because DocTreen now has more than one implementation. The docs UI bundle is
-shared between them, the OpenAPI output is claimed to be identical, and a contract
-service ingests one payload shape regardless of which runtime produced it. Those claims
+It exists because DocTreen now has more than one implementation. The OpenAPI
+output is claimed to be identical, and a contract service ingests one payload shape
+regardless of which runtime produced it. (Through Node v1.20 they also share the docs UI
+bundle. v1.21 rebuilt it; the other implementations serve the earlier one until ported.) Those claims
 need somewhere to live that is not a single codebase's source.
 
 Wherever this document and the Node implementation disagree, **the Node implementation is
@@ -52,7 +53,7 @@ There is no integer type — `number` covers both, and OpenAPI receives `number`
 **Key order is part of the format.** `type` comes first; modifiers are appended in the
 order they were applied. `default` is written before `optional` because attaching a
 default also marks the field optional, and the default is applied first. This matters
-because golden fixtures compare serialised output and the UI bundle is shared; two
+because golden fixtures compare serialised output; two
 implementations that emit the same keys in a different order are not interchangeable.
 
 A `SchemaNode` is a plain map, not a class. Implementations should not add private fields
@@ -270,6 +271,12 @@ A store receives events and returns an aggregated report containing, per route, 
 kind / part / field, first and last seen timestamps, a bounded rolling sample buffer,
 hourly buckets over 24 hours and daily buckets over 7 days. Bucket keys are UTC:
 `2026-05-27T14` and `2026-05-27`.
+
+Field names come from request payloads, so an implementation must bound what it keeps of
+them. Node (since v1.21) cuts a name at 128 characters, puts at most 20 `unexpected-field`
+issues and 200 of each other kind in one event, and counts 200 distinct names per kind and
+route. Two report fields are optional: `otherFields`, the occurrences past that limit, and
+`fieldDetails`, the latest issue per name in `fields`.
 
 The store interface is `record`, `report`, `reset`, plus an **optional** `announceRoutes`,
 called once per mount with every visible route so a store can surface endpoints no traffic
