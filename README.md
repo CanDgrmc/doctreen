@@ -123,6 +123,41 @@ response)? Set `validate: { response: 'warn', statusAware: false }`.
 
 ---
 
+## Docs UI themes
+
+Since **v1.21** the page at `/docs` comes in six themes. Set the one readers
+start with; the option is the same on all five adapters:
+
+```js
+app.use(expressAdapter(app, {
+  ui: { theme: 'workbench' },
+}));
+```
+
+![The six docs UI themes](https://raw.githubusercontent.com/CanDgrmc/doctreen/main/example/ui-themes.png)
+
+| Theme | What it is for |
+|---|---|
+| `reference` (default) | Docs that people outside the team read |
+| `workbench` | Daily use on a larger API: dark, dense, everything in one window |
+| `contract` | Teams that think in types: each route is a signature, drift is a diff |
+| `tree` | Small and medium APIs, drawn as a path tree |
+| `path` | Explaining what a request can return, errors included |
+| `console` | Trying endpoints out: fill in a request, send it, see the reply |
+
+Readers can switch themes from the page. Their pick is kept in their own browser
+and does not change the default for anyone else.
+
+> **`console` sends real requests**, `DELETE` included, from the reader's browser
+> to the API that serves the page. Any reader can switch to it, so keep the docs
+> behind auth if the API should not be called that way.
+
+**Upgrading from v1.20 or earlier:** the page now opens in the light `reference`
+theme, and custom CSS in `headHtml` that targets the old class names no longer
+matches. See [Docs UI and themes](https://doctreen.dev/docs/features/ui-features#restyling).
+
+---
+
 ## Docs
 
 Everything lives at **[doctreen.dev](https://doctreen.dev)**:
@@ -133,6 +168,7 @@ Everything lives at **[doctreen.dev](https://doctreen.dev)**:
 | **[Adapters](https://doctreen.dev/docs/adapters)** | Per-framework guides for Express, Fastify, Hono, Koa, NestJS |
 | **[Zod integration](https://doctreen.dev/docs/zod)** | First-class Zod support on every adapter |
 | **[Runtime validation](https://doctreen.dev/docs/features/runtime-validation)** | Reject invalid requests with a structured 422 |
+| **[Docs UI and themes](https://doctreen.dev/docs/features/ui-features)** | Six themes, what each view shows, restyling with `headHtml` |
 | **[OpenAPI 3.1 export](https://doctreen.dev/docs/features/openapi-export)** | `$ref` dedup, tags, callbacks, webhooks, multi-example, `lint openapi` CLI |
 | **[Mock server](https://doctreen.dev/docs/features/mock-server)** | `npx doctreen mock --from <url|file>` |
 | **[Typed codegen](https://doctreen.dev/docs/features/codegen)** | `npx doctreen codegen types\|client --from <url|file>` |
