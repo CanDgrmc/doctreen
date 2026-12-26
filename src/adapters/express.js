@@ -14,11 +14,16 @@
  */
 
 /**
- * Express router stack layer — one entry in `app._router.stack`.
- * These are Express 4 internals; we keep the shape minimal and explicit.
+ * Express router stack layer — one entry in `app._router.stack` (Express 4) or
+ * `app.router.stack` (Express 5). These are framework internals; we keep the
+ * shape minimal and explicit. `regexp` exists on Express 4 only; `slash`,
+ * `rawPath` and `matchers` on Express 5 only.
  * @typedef {{
  *   route?: { path: string, methods: Record<string, boolean>, stack: ExpressHandlerLayer[] },
- *   regexp:  { fast_slash?: boolean, fast_star?: boolean, source: string },
+ *   regexp?: { fast_slash?: boolean, fast_star?: boolean, source: string },
+ *   slash?:  boolean,
+ *   rawPath?: any,
+ *   matchers?: Array<(path: string) => any>,
  *   keys?:   Array<{ name: string | number, optional?: boolean }>,
  *   name?:   string,
  *   handle?: Function & { stack?: ExpressLayer[] }
@@ -34,6 +39,7 @@ const { normalizeRouteSchemas } = require('../internal/schemas');
 const { attachDriftRuntime, announceToStore, authorizeReset } = require('../internal/drift');
 const { validateRequest, buildErrorBody, shouldValidate, shouldWriteback, applyWriteback, responseMode, assertResponse } = require('../internal/validate');
 const { normalizeErrorMap } = require('../internal/errors');
+const { mountPathOf, normalizeOptionalSegments } = require('../internal/express5-mount');
 const { buildOpenApiDocument } = require('../exporters/openapi');
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'];
@@ -50,7 +56,7 @@ const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'
  * @returns {string[]}
  */
 function extractParamsFromPath(routePath) {
-  const matches = routePath.match(/:([^/?]+)/g);
+  const matches = routePath.match(/:([^/?{}]+)/g);
   return matches ? matches.map((p) => p.slice(1)) : [];
 }
 
@@ -101,6 +107,9 @@ function regexpToMountPath(layer) {
     return optional ? '/*?' : '/*';
   });
 
+  // Express escapes literals such as the dot in `/api/v1.0`.
+  path = path.replace(/\\(.)/g, '$1');
+
   return path || '/';
 }
 
@@ -116,7 +125,19 @@ function regexpToMountPath(layer) {
  */
 function layerToPath(layer, prefix) {
   if (layer.route) {
-    return normalizeJoinedPath(prefix, layer.route.path);
+    return normalizeJoinedPath(prefix, normalizeOptionalSegments(String(layer.route.path)));
+  }
+
+  if (!layer.regexp) {
+    const mountPath = mountPathOf(layer);
+    if (mountPath === null) {
+      console.warn(
+        '[doctreen] Could not read the path of a mounted Express router; its routes are ' +
+          'listed without that prefix. String mount paths are supported.'
+      );
+      return prefix || '/';
+    }
+    return normalizeJoinedPath(prefix, normalizeOptionalSegments(mountPath));
   }
 
   if (layer.regexp.fast_slash) return normalizeJoinedPath(prefix, '/');
@@ -417,6 +438,7 @@ function introspectExpressApp(app, registry, config) {
   // Stale routes (removed from the app) remain in docs until server restart —
   // an acceptable trade-off in development mode.
 
+  // Express 4 first: reading `app.router` there throws a deprecation error.
   const router = /** @type {any} */ (app)._router || /** @type {any} */ (app).router;
 
   if (!router || !Array.isArray(router.stack)) {

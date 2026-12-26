@@ -148,9 +148,12 @@ function nextTick() {
 // One entry per adapter. Each boots a two-route app with `validate: true` and
 // the default `docsPath` ('/docs'), then returns `{ baseUrl, close }`.
 
-/** @returns {Promise<{ baseUrl: string, close: function(): Promise<void> }>} */
-async function buildExpressApp() {
-  const express = require('express');
+/**
+ * @param {string} [moduleName] - 'express' (4.x) or 'express5'
+ * @returns {Promise<{ baseUrl: string, close: function(): Promise<void> }>}
+ */
+async function buildExpressApp(moduleName) {
+  const express = require(moduleName || 'express');
   const { expressAdapter, defineRoute } = require('../src/adapters/express');
 
   const app = express();
@@ -329,7 +332,8 @@ async function buildNestApp() {
 }
 
 const BUILDERS = {
-  express: buildExpressApp,
+  express: function () { return buildExpressApp('express'); },
+  'express 5': function () { return buildExpressApp('express5'); },
   fastify: buildFastifyApp,
   hono: buildHonoApp,
   koa: buildKoaApp,
