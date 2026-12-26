@@ -195,7 +195,7 @@ module.exports = String.raw`
         }).join('') + '<h2>Reading this</h2><div><span class="legend minus">-</span> declared</div><div><span class="legend plus">+</span> received</div>',
         main: head + driftRoutes().map(function (r, i) {
           return '<section class="diff-block" id="drift-' + i + '"><div class="split"><h2><a href="' + esc(routeHref('routes', r)) + '">' + esc(routeKey(r)) + '</a> <span>' + esc(driftParts(r).map(function (p) { return partLabel(p.part); }).join(', ')) + '</span></h2>' + dayBars(r) + '</div>' +
-            driftParts(r).map(self.diff).join('') + '</section>';
+            driftParts(r).map(self.diff).join('') + otherFields(r) + '</section>';
         }).join('')
       };
     }

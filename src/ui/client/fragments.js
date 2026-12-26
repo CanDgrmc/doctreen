@@ -297,11 +297,17 @@ module.exports = String.raw`
   var PART_LABELS = { body: 'request body', query: 'query', params: 'path parameters', response: 'response' };
   function partLabel(part) { return PART_LABELS[part] || part || ''; }
 
+  /** Says so when the store stopped naming fields; blank otherwise. */
+  function otherFields(entry) {
+    if (!entry.otherFields) return '';
+    return note(mismatches(entry.otherFields) + ' on more field names than are tracked for one route.');
+  }
+
   function driftTable(entry) {
     return '<div class="drift-rows">' + driftFields(entry).map(function (row) {
       return '<div class="drift-row"><b class="drift-field">' + esc(row.field) + '</b><span class="drift-kind">' + esc(driftKindLabel(row)) + '</span>' +
         '<span class="drift-text">' + esc(driftSentence(row)) + (row.part ? ' <span class="drift-part">in the ' + esc(partLabel(row.part)) + '</span>' : '') + '</span><b class="drift-count">' + row.count + '</b></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + otherFields(entry);
   }
 
   function sampleList(entry) {

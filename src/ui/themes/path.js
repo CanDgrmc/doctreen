@@ -129,7 +129,7 @@ module.exports = String.raw`
               '<div class="pair legend"><span>Declared</span><span></span><span>Received</span></div>' +
               Object.keys(rows).map(function (n) { return self.pairRow(n, props[n], rows[n]); }).join('') +
               calm.map(function (n) { return self.pairRow(n, props[n], null); }).join('') + '</section>';
-          }).join('') + '<div class="twin">' + (dayBars(entry) ? section('Last 7 days', dayBars(entry, true)) : '') + section('Latest samples', sampleList(entry)) + '</div>'
+          }).join('') + otherFields(entry) + '<div class="twin">' + (dayBars(entry) ? section('Last 7 days', dayBars(entry, true)) : '') + section('Latest samples', sampleList(entry)) + '</div>'
       };
     }
   };
