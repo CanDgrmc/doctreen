@@ -214,16 +214,25 @@ function createMemoryStore(config) {
     }
   }
 
+  /** What was last wrong with a field; outlives the sample window. */
+  function detailOf(issue, part) {
+    const detail = { kind: issue.kind, part: part };
+    if (issue.expected !== undefined) detail.expected = issue.expected;
+    if (issue.got !== undefined) detail.got = issue.got;
+    return detail;
+  }
+
   /**
    * Count a field, or fold it into `otherFields` once its kind has used up its
    * share of names. The share is per kind so that a flood of undeclared names
    * cannot hide a declared field that goes missing later.
    */
-  function countField(entry, issue, count) {
+  function countField(entry, issue, part, count) {
     // Own-property check: a field called `constructor` must not read the
     // inherited function and turn the counter into a string.
     if (Object.prototype.hasOwnProperty.call(entry.fields, issue.field)) {
       entry.fields[issue.field] += count;
+      entry.fieldDetails[issue.field] = detailOf(issue, part);
       return;
     }
     const known = entry.fieldNames.get(issue.kind) || 0;
@@ -233,6 +242,7 @@ function createMemoryStore(config) {
     }
     entry.fieldNames.set(issue.kind, known + 1);
     entry.fields[issue.field] = count;
+    entry.fieldDetails[issue.field] = detailOf(issue, part);
   }
 
   function shouldDedup(event, issues) {
@@ -278,6 +288,7 @@ function createMemoryStore(config) {
         // unknown part from an external caller widens the map instead of failing.
         parts: { body: 0, query: 0, response: 0 },
         fields: {}, // field -> count, bounded by countField
+        fieldDetails: {}, // field -> its latest issue, same keys as `fields`
         fieldNames: new Map(), // issue kind -> distinct names held in `fields`
         otherFields: 0, // occurrences on names past the limit
         firstSeen: event.sampledAt,
@@ -301,7 +312,7 @@ function createMemoryStore(config) {
 
     for (const issue of issues) {
       entry.kinds[issue.kind] = (entry.kinds[issue.kind] || 0) + count;
-      countField(entry, issue, count);
+      countField(entry, issue, event.part, count);
     }
 
     // Hourly + daily buckets
@@ -338,6 +349,7 @@ function createMemoryStore(config) {
         kinds: Object.assign({}, entry.kinds),
         parts: Object.assign({}, entry.parts),
         fields: Object.assign({}, entry.fields),
+        fieldDetails: Object.assign({}, entry.fieldDetails),
         otherFields: entry.otherFields,
         firstSeen: entry.firstSeen,
         lastSeen: entry.lastSeen,

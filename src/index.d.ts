@@ -469,6 +469,11 @@ export interface DriftReport {
     parts: Record<string, number>;
     /** Occurrences per field name, for up to 200 names of each issue kind. */
     fields: Record<string, number>;
+    /**
+     * The latest issue seen on each name in `fields` (v1.21). Custom stores may
+     * omit it; the docs UI then falls back to `samples`.
+     */
+    fieldDetails?: Record<string, { kind: string; part: string; expected?: string; got?: string }>;
     /** Occurrences on field names past that limit (v1.21). Custom stores may omit it. */
     otherFields?: number;
     firstSeen: number;

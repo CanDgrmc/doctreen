@@ -108,6 +108,7 @@ module.exports = String.raw`
       if (!row) return '<div class="pair">' + declared + '<span class="wire ok"></span><div class="end ok"><b>' + esc(name) + '</b><span>' + esc(typeName(node)) + '</span></div></div>';
       var times = row.count + (row.count === 1 ? ' time' : ' times');
       if (row.kind === 'missing-required') return '<div class="pair">' + declared + '<span class="wire lost"></span><div class="end gap">Missing ' + times + '</div></div>';
+      if (!row.kind) return '<div class="pair">' + declared + '<span class="wire"></span><div class="end bad"><b>' + esc(row.field) + '</b><span>' + mismatches(row.count) + '</span></div></div>';
       return '<div class="pair">' + declared + '<span class="wire ' + (row.kind === 'unexpected-field' ? 'new' : '') + '"></span><div class="end bad"><b>' + esc(row.field) + '</b><span>' + esc(row.got || 'other type') + ', ' + times + '</span></div></div>';
     },
 

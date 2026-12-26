@@ -362,22 +362,24 @@ module.exports = String.raw`
   }
 
   /**
-   * One row per drifted field. The report counts fields and kinds separately
-   * and keeps types only on its last few samples, so kind, expected and got are
-   * read back from the newest sample naming the field and may be blank.
+   * One row per drifted field. What was wrong comes from "fieldDetails"; a
+   * store without it only has its last few samples, so for a field that left
+   * them the kind stays blank rather than being guessed.
    */
   function driftFields(entry) {
-    var kinds = Object.keys(entry.kinds || {});
+    var details = entry.fieldDetails || {};
+    var seen = function (counts) { return Object.keys(counts || {}).filter(function (k) { return counts[k] > 0; }); };
+    var kinds = seen(entry.kinds);
+    var parts = seen(entry.parts);
     var samples = (entry.samples || []).slice().reverse();
     return Object.keys(entry.fields || {}).map(function (field) {
-      var issue = null;
-      var part = '';
-      samples.some(function (s) {
+      var issue = Object.prototype.hasOwnProperty.call(details, field) ? details[field] : null;
+      var part = issue ? issue.part : '';
+      if (!issue) samples.some(function (s) {
         issue = (s.issues || []).filter(function (i) { return i.field === field; })[0] || null;
         part = issue ? s.part : '';
         return !!issue;
       });
-      var parts = Object.keys(entry.parts || {});
       return {
         field: field,
         count: entry.fields[field],

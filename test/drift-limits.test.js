@@ -112,3 +112,13 @@ test('console warnings stop at a fixed number and say so once', () => {
   assert.equal(lines.length, 1001);
   assert.match(lines[1000], /only counted in the drift report/);
 });
+
+test('fieldDetails keeps the latest issue after its sample is gone', () => {
+  const store = silentStore({ maxSamples: 1 });
+  record(store, [{ kind: 'missing-required', field: 'email', expected: 'string' }]);
+  record(store, [{ kind: 'type-mismatch', field: 'role', expected: 'string', got: 'number' }]);
+  const [route] = store.report().routes;
+  assert.equal(route.samples.length, 1);
+  assert.deepEqual(route.fieldDetails.email, { kind: 'missing-required', part: 'body', expected: 'string' });
+  assert.deepEqual(Object.keys(route.fieldDetails), Object.keys(route.fields));
+});

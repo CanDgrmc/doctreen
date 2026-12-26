@@ -181,6 +181,7 @@ module.exports = String.raw`
         var times = row.count + (row.count === 1 ? ' time' : ' times');
         if (row.kind === 'missing-required') return line('-', label, node ? typeName(node) : row.expected, 'missing ' + times);
         if (row.kind === 'unexpected-field') return line('+', label, row.got || 'unknown', 'undeclared ' + times);
+        if (!row.kind) return line(' ', label, node ? typeName(node) : 'unknown', mismatches(row.count) + ', details no longer sampled');
         return (node ? line('-', label, typeName(node)) : '') + line('+', label, row.got || 'other type', 'wrong type ' + times);
       }).join('') + '</div>';
     },
