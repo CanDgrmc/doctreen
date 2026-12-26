@@ -173,6 +173,20 @@ export interface ApiMeta {
   description?: string;
 }
 
+/** Built-in docs UI themes (v1.21+). */
+export type UiTheme = 'reference' | 'workbench' | 'contract' | 'tree' | 'path' | 'console';
+
+/** Docs UI appearance (v1.21+). */
+export interface UiConfig {
+  /**
+   * Theme shown by default. Readers can switch in the docs UI; their pick is
+   * kept in their own browser and wins over this value for them.
+   * Unknown names fall back to `'reference'` with a console warning.
+   * @default 'reference'
+   */
+  theme?: UiTheme;
+}
+
 /**
  * User-supplied configuration object passed to the adapter factory.
  */
@@ -287,6 +301,9 @@ export interface UserConfig {
    * headHtml: '<script defer src="/_vercel/insights/script.js"></script>'
    */
   headHtml?: string;
+
+  /** Docs UI appearance (v1.21+). */
+  ui?: UiConfig;
 
   /**
    * Schema drift detection (v1.10+). Compares actual request payloads
@@ -588,6 +605,7 @@ export interface NormalizedConfig {
     webhooks: Record<string, CallbackDef> | null;
   };
   headHtml: string | null;
+  ui: { theme: UiTheme };
   drift: {
     enabled: boolean;
     sampleRate: number;

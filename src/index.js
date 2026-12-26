@@ -27,11 +27,11 @@
  *
  * @typedef {{ enabled?: boolean, sampleRate?: number, maxSamples?: number, webhook?: string, onDrift?: Function, store?: { record: Function, report: Function, reset: Function }, logLevel?: 'warn'|'silent', allowReset?: boolean, resetToken?: string }} DriftConfig
  *
- * @typedef {{ docsPath?: string, enabled?: boolean, meta?: { title?: string, version?: string, description?: string }, exclude?: Array<string|RegExp>, liveReload?: boolean, groups?: Record<string, { description?: string }>, flows?: Array<any>, flowsPath?: string, validate?: boolean|{ enabled?: boolean, writeback?: boolean, response?: 'off'|'warn'|'throw'|boolean }, defaultErrors?: Record<number, string | { description?: string|null, schema?: any }>, openapi?: OpenApiConfig, headHtml?: string, drift?: DriftConfig|boolean }} UserConfig
+ * @typedef {{ docsPath?: string, enabled?: boolean, meta?: { title?: string, version?: string, description?: string }, exclude?: Array<string|RegExp>, liveReload?: boolean, groups?: Record<string, { description?: string }>, flows?: Array<any>, flowsPath?: string, validate?: boolean|{ enabled?: boolean, writeback?: boolean, response?: 'off'|'warn'|'throw'|boolean }, defaultErrors?: Record<number, string | { description?: string|null, schema?: any }>, openapi?: OpenApiConfig, headHtml?: string, ui?: { theme?: string }, drift?: DriftConfig|boolean }} UserConfig
  */
 
 /**
- * @typedef {{ docsPath: string, enabled: boolean, meta: { title: string, version: string, description: string }, exclude: Array<string|RegExp>, liveReload: boolean, groups: Record<string, { description: string }>, flows: Array<any>|null, flowsPath: string|null, validate: { enabled: boolean, writeback: boolean, response: 'off'|'warn'|'throw' }, defaultErrors: ErrorEntry[]|null, openapi: { servers: OpenApiServer[], securitySchemes: Record<string, any>|null, security: Array<Record<string, string[]>>|null }, headHtml: string|null, drift: { enabled: boolean, sampleRate: number, maxSamples: number, webhook: string|null, onDrift: Function|null, store: any|null, logLevel: string, allowReset: boolean, resetToken: string|null, heartbeat: boolean, heartbeatIntervalMs: number|null } }} NormalizedConfig
+ * @typedef {{ docsPath: string, enabled: boolean, meta: { title: string, version: string, description: string }, exclude: Array<string|RegExp>, liveReload: boolean, groups: Record<string, { description: string }>, flows: Array<any>|null, flowsPath: string|null, validate: { enabled: boolean, writeback: boolean, response: 'off'|'warn'|'throw' }, defaultErrors: ErrorEntry[]|null, openapi: { servers: OpenApiServer[], securitySchemes: Record<string, any>|null, security: Array<Record<string, string[]>>|null }, headHtml: string|null, ui: { theme: string }, drift: { enabled: boolean, sampleRate: number, maxSamples: number, webhook: string|null, onDrift: Function|null, store: any|null, logLevel: string, allowReset: boolean, resetToken: string|null, heartbeat: boolean, heartbeatIntervalMs: number|null } }} NormalizedConfig
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -249,6 +249,9 @@ function normalizeConfig(userConfig = {}) {
     // etc. Trusted input — DocTreen does not sanitise — so do not pass
     // anything derived from user-submitted data.
     headHtml: typeof userConfig.headHtml === 'string' ? userConfig.headHtml : null,
+
+    // Docs UI appearance (v1.21). Sets the default; readers can switch in the UI.
+    ui: require('./ui/theme-names').normalizeUiConfig(userConfig.ui),
 
     drift: normalizeDriftConfig(userConfig.drift),
   };
