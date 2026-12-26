@@ -1,6 +1,6 @@
 {
   "name": "doctreen",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "description": "Code-first API docs + OpenAPI 3.1 export + integration tests + runtime validation for Node.js. Define routes once with Zod and get docs, runnable flows, 422-on-invalid-request validation, OpenAPI 3.1 export, and schema drift detection for Express, Fastify, Hono, Koa, and NestJS.",
   "main": "src/index.js",
   "types": "src/index.d.ts",
@@ -133,6 +133,7 @@
     "@types/koa": "^2.15.0",
     "@types/koa__router": "^12.0.0",
     "express": "^4.18.0",
+    "express5": "npm:express@^5.3.0",
     "fastify": "^5.8.4",
     "hono": "^4.7.0",
     "koa": "^2.15.0",

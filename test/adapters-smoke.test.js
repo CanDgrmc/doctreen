@@ -58,6 +58,9 @@ const ItemListResponse = z.object({
 
 const META = { title: 'Smoke API', version: '9.9.9', description: 'Adapter smoke fixture.' };
 
+/** A non-default theme, so a dropped `ui` block cannot pass unnoticed. */
+const UI = { theme: 'contract' };
+
 const ITEM_LIST = { items: [{ id: 1, name: 'Widget', qty: 3 }], total: 1 };
 const VALID_ITEM = { name: 'Widget', qty: 3 };
 
@@ -145,9 +148,12 @@ function nextTick() {
 // One entry per adapter. Each boots a two-route app with `validate: true` and
 // the default `docsPath` ('/docs'), then returns `{ baseUrl, close }`.
 
-/** @returns {Promise<{ baseUrl: string, close: function(): Promise<void> }>} */
-async function buildExpressApp() {
-  const express = require('express');
+/**
+ * @param {string} [moduleName] - 'express' (4.x) or 'express5'
+ * @returns {Promise<{ baseUrl: string, close: function(): Promise<void> }>}
+ */
+async function buildExpressApp(moduleName) {
+  const express = require(moduleName || 'express');
   const { expressAdapter, defineRoute } = require('../src/adapters/express');
 
   const app = express();
@@ -164,7 +170,7 @@ async function buildExpressApp() {
   ));
 
   // Express mounts the docs middleware AFTER the routes it documents.
-  app.use(expressAdapter(app, { meta: META, validate: true }));
+  app.use(expressAdapter(app, { meta: META, validate: true, ui: UI }));
 
   const server = http.createServer(app);
   const baseUrl = await listen(server);
@@ -182,7 +188,7 @@ async function buildFastifyApp() {
 
   const app = Fastify();
   // Fastify's onRoute hook must be installed before the routes are registered.
-  fastifyAdapter(app, { meta: META, validate: true });
+  fastifyAdapter(app, { meta: META, validate: true, ui: UI });
 
   app.get('/items', defineRoute(
     async function listItems() { return ITEM_LIST; },
@@ -214,7 +220,7 @@ async function buildHonoApp() {
   const app = new Hono();
   // Hono does not retro-apply wildcard middleware, so the adapter's validation
   // hook must be registered before the routes it guards.
-  honoAdapter(app, { meta: META, validate: true });
+  honoAdapter(app, { meta: META, validate: true, ui: UI });
 
   app.get('/items', defineRoute(
     function listItems(c) { return c.json(ITEM_LIST); },
@@ -252,7 +258,7 @@ async function buildKoaApp() {
 
   app.use(bodyParser());
   // @koa/router does not retro-apply router-level middleware either.
-  koaAdapter(router, { meta: META, validate: true });
+  koaAdapter(router, { meta: META, validate: true, ui: UI });
 
   router.get('/items', defineRoute(
     async function listItems(ctx) { ctx.body = ITEM_LIST; },
@@ -316,7 +322,7 @@ async function buildNestApp() {
   Module({ controllers: [ItemsController] })(AppModule);
 
   const app = await NestFactory.create(AppModule, { logger: false });
-  nestAdapter(app, { meta: META, validate: true });
+  nestAdapter(app, { meta: META, validate: true, ui: UI });
   await app.listen(0, HOST);
 
   return {
@@ -326,7 +332,8 @@ async function buildNestApp() {
 }
 
 const BUILDERS = {
-  express: buildExpressApp,
+  express: function () { return buildExpressApp('express'); },
+  'express 5': function () { return buildExpressApp('express5'); },
   fastify: buildFastifyApp,
   hono: buildHonoApp,
   koa: buildKoaApp,
@@ -359,6 +366,7 @@ Object.keys(BUILDERS).forEach(function (adapter) {
       assert.match(String(res.headers['content-type'] || ''), /text\/html/);
       assert.match(res.text, /<html/i);
       assert.ok(res.text.includes(META.title), 'docs HTML carries the configured title');
+      assert.match(res.text, /<html[^>]* data-theme="contract"/, 'docs HTML carries the configured theme');
     });
 
     // 3. OpenAPI — GET /docs/openapi.json is a valid 3.1 document listing the

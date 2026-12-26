@@ -68,6 +68,55 @@ function normalizeCount(count) {
   return Number.isInteger(count) && count >= 1 ? count : 1;
 }
 
+/*
+ * Limits (v1.21). Field names come from request payloads, so their number and
+ * length are chosen by whoever sends the request. Every place that remembers
+ * one is bounded here; real drift sits far below all of these.
+ */
+
+/** Longest field name kept. */
+const MAX_FIELD_NAME = 128;
+/** Undeclared fields reported per event. */
+const MAX_UNEXPECTED_PER_EVENT = 20;
+/** Issues of any other kind per event. Those mostly follow the schema's size. */
+const MAX_OTHER_PER_EVENT = 200;
+/** Distinct field names counted per route, for each issue kind. */
+const MAX_FIELDS_PER_KIND = 200;
+/** Signatures held for the dedup window. */
+const MAX_RECENT_SIGNATURES = 1000;
+/** Distinct drift lines written to the console per process. */
+const MAX_LOGGED_SIGNATURES = 1000;
+
+/**
+ * Bound what one event can carry: at most 20 undeclared fields and 200 issues
+ * of each other kind, with long names cut. Applied in `makeEvent`, so webhooks
+ * and external stores are covered too, and again in `record` for events built
+ * by someone else. Returns the same array when there is nothing to cut.
+ *
+ * @param {Array<{ kind: string, field: string }>} issues
+ * @returns {Array<{ kind: string, field: string, expected?: string, got?: string }>}
+ */
+function limitIssues(issues) {
+  const seen = new Map();
+  let changed = false;
+  const out = [];
+  for (const issue of issues) {
+    const n = (seen.get(issue.kind) || 0) + 1;
+    seen.set(issue.kind, n);
+    if (n > (issue.kind === 'unexpected-field' ? MAX_UNEXPECTED_PER_EVENT : MAX_OTHER_PER_EVENT)) {
+      changed = true;
+      continue;
+    }
+    if (typeof issue.field === 'string' && issue.field.length > MAX_FIELD_NAME) {
+      changed = true;
+      out.push(Object.assign({}, issue, { field: issue.field.slice(0, MAX_FIELD_NAME - 1) + '…' }));
+      continue;
+    }
+    out.push(issue);
+  }
+  return changed ? out : issues;
+}
+
 /**
  * Build a normalised drift event from raw inputs.
  *
@@ -83,7 +132,7 @@ function makeEvent(method, path, part, issues, count) {
   return {
     route: { method: String(method || '').toUpperCase(), path: String(path || '') },
     part: part,
-    issues: issues || [],
+    issues: limitIssues(issues || []),
     sampledAt: Date.now(),
     count: normalizeCount(count),
   };
@@ -165,12 +214,41 @@ function createMemoryStore(config) {
     }
   }
 
-  function shouldDedup(event) {
+  /** What was last wrong with a field; outlives the sample window. */
+  function detailOf(issue, part) {
+    const detail = { kind: issue.kind, part: part };
+    if (issue.expected !== undefined) detail.expected = issue.expected;
+    if (issue.got !== undefined) detail.got = issue.got;
+    return detail;
+  }
+
+  /**
+   * Count a field, or fold it into `otherFields` once its kind has used up its
+   * share of names. The share is per kind so that a flood of undeclared names
+   * cannot hide a declared field that goes missing later.
+   */
+  function countField(entry, issue, part, count) {
+    if (issue.field in entry.fields) {
+      entry.fields[issue.field] += count;
+      entry.fieldDetails[issue.field] = detailOf(issue, part);
+      return;
+    }
+    const known = entry.fieldNames.get(issue.kind) || 0;
+    if (known >= MAX_FIELDS_PER_KIND) {
+      entry.otherFields += count;
+      return;
+    }
+    entry.fieldNames.set(issue.kind, known + 1);
+    entry.fields[issue.field] = count;
+    entry.fieldDetails[issue.field] = detailOf(issue, part);
+  }
+
+  function shouldDedup(event, issues) {
     // `count` is deliberately absent from the signature: it says how many times
     // an occurrence happened, not what happened. Two events one window apart
     // are the same signature whether they carry 1 or 500.
     const sig = keyFor(event.route) + '|' + event.part + '|' +
-      event.issues.map(function (i) { return i.kind + ':' + i.field; }).join(',');
+      issues.map(function (i) { return i.kind + ':' + i.field; }).join(',');
     const now = event.sampledAt;
     const last = recentSigs.get(sig);
     if (last && (now - last) < DEDUP_WINDOW_MS) return true;
@@ -181,6 +259,10 @@ function createMemoryStore(config) {
       for (const [k, ts] of recentSigs) {
         if (ts < cutoff) recentSigs.delete(k);
       }
+      // Under a flood nothing is old enough to prune; drop the oldest instead.
+      if (recentSigs.size > MAX_RECENT_SIGNATURES) {
+        recentSigs.delete(recentSigs.keys().next().value);
+      }
     }
     return false;
   }
@@ -188,7 +270,8 @@ function createMemoryStore(config) {
   function record(event) {
     if (!event || !event.route || !Array.isArray(event.issues) || event.issues.length === 0) return;
 
-    if (shouldDedup(event)) return;
+    const issues = limitIssues(event.issues);
+    if (shouldDedup(event, issues)) return;
 
     const key = keyFor(event.route);
     let entry = routes.get(key);
@@ -202,7 +285,12 @@ function createMemoryStore(config) {
         // the same key set for every route. `record` still uses `|| 0`, so an
         // unknown part from an external caller widens the map instead of failing.
         parts: { body: 0, query: 0, response: 0 },
-        fields: {}, // field -> count
+        // No prototype: keys are payload field names, and `__proto__` is one a
+        // client can send.
+        fields: Object.create(null), // field -> count, bounded by countField
+        fieldDetails: Object.create(null), // field -> its latest issue, same keys as `fields`
+        fieldNames: new Map(), // issue kind -> distinct names held in `fields`
+        otherFields: 0, // occurrences on names past the limit
         firstSeen: event.sampledAt,
         lastSeen: event.sampledAt,
         samples: [],
@@ -216,15 +304,15 @@ function createMemoryStore(config) {
     // is scaled by it. `count: 1` (the default) reproduces the pre-v1.17 maths
     // exactly.
     const count = normalizeCount(event.count);
-    const weight = event.issues.length * count;
+    const weight = issues.length * count;
 
     entry.total += weight;
     entry.lastSeen = event.sampledAt;
     entry.parts[event.part] = (entry.parts[event.part] || 0) + weight;
 
-    for (const issue of event.issues) {
+    for (const issue of issues) {
       entry.kinds[issue.kind] = (entry.kinds[issue.kind] || 0) + count;
-      entry.fields[issue.field] = (entry.fields[issue.field] || 0) + count;
+      countField(entry, issue, event.part, count);
     }
 
     // Hourly + daily buckets
@@ -238,12 +326,12 @@ function createMemoryStore(config) {
     entry.samples.push({
       sampledAt: event.sampledAt,
       part: event.part,
-      issues: event.issues.slice(0, 10),
+      issues: issues.slice(0, 10),
     });
     if (entry.samples.length > cfg.maxSamples) entry.samples.shift();
 
     // Side effects: log, onDrift, webhook.
-    if (cfg.logLevel === 'warn') logWarn(event);
+    if (cfg.logLevel === 'warn') logWarn(event, issues);
     if (typeof cfg.onDrift === 'function') {
       try { cfg.onDrift(event); } catch (_) { /* user code throws — swallow */ }
     }
@@ -253,6 +341,8 @@ function createMemoryStore(config) {
   function report() {
     /** @type {Array<object>} */
     const list = [];
+    // `fromEntries` for the two maps keyed by field name: it keeps a field called
+    // `__proto__`, which `Object.assign` would drop.
     for (const entry of routes.values()) {
       list.push({
         method: entry.method,
@@ -260,7 +350,9 @@ function createMemoryStore(config) {
         total: entry.total,
         kinds: Object.assign({}, entry.kinds),
         parts: Object.assign({}, entry.parts),
-        fields: Object.assign({}, entry.fields),
+        fields: Object.fromEntries(Object.entries(entry.fields)),
+        fieldDetails: Object.fromEntries(Object.entries(entry.fieldDetails)),
+        otherFields: entry.otherFields,
         firstSeen: entry.firstSeen,
         lastSeen: entry.lastSeen,
         samples: entry.samples.slice(),
@@ -314,13 +406,13 @@ function createMemoryStore(config) {
 // ─── Side-effect helpers ─────────────────────────────────────────────────────
 
 const WARN_DEDUP = new Set();
-function logWarn(event) {
+function logWarn(event, issues) {
   const sig = event.route.method + ' ' + event.route.path + ' ' + event.part + ' ' +
-    event.issues.map(function (i) { return i.kind + ':' + i.field; }).join(',');
-  if (WARN_DEDUP.has(sig)) return;
+    issues.map(function (i) { return i.kind + ':' + i.field; }).join(',');
+  if (WARN_DEDUP.size >= MAX_LOGGED_SIGNATURES || WARN_DEDUP.has(sig)) return;
   WARN_DEDUP.add(sig);
 
-  const parts = event.issues.map(function (i) {
+  const parts = issues.map(function (i) {
     if (i.kind === 'missing-required') return 'missing required `' + i.field + '`';
     if (i.kind === 'unexpected-field') return 'unexpected `' + i.field + '` (got ' + i.got + ')';
     if (i.kind === 'type-mismatch') return '`' + i.field + '` expected ' + i.expected + ', got ' + i.got;
@@ -329,6 +421,12 @@ function logWarn(event) {
   // eslint-disable-next-line no-console
   console.warn('[doctreen] schema drift on ' + event.route.method + ' ' + event.route.path +
     ' ' + event.part + ': ' + parts.join('; '));
+
+  if (WARN_DEDUP.size === MAX_LOGGED_SIGNATURES) {
+    // eslint-disable-next-line no-console
+    console.warn('[doctreen] ' + MAX_LOGGED_SIGNATURES + ' different drift warnings logged; ' +
+      'further ones are only counted in the drift report.');
+  }
 }
 
 function _resetWarnDedup() { WARN_DEDUP.clear(); }

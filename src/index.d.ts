@@ -173,6 +173,20 @@ export interface ApiMeta {
   description?: string;
 }
 
+/** Built-in docs UI themes (v1.21+). */
+export type UiTheme = 'reference' | 'workbench' | 'contract' | 'tree' | 'path' | 'console';
+
+/** Docs UI appearance (v1.21+). */
+export interface UiConfig {
+  /**
+   * Theme shown by default. Readers can switch in the docs UI; their pick is
+   * kept in their own browser and wins over this value for them.
+   * Unknown names fall back to `'reference'` with a console warning.
+   * @default 'reference'
+   */
+  theme?: UiTheme;
+}
+
 /**
  * User-supplied configuration object passed to the adapter factory.
  */
@@ -288,6 +302,9 @@ export interface UserConfig {
    */
   headHtml?: string;
 
+  /** Docs UI appearance (v1.21+). */
+  ui?: UiConfig;
+
   /**
    * Schema drift detection (v1.10+). Compares actual request payloads
    * against the declared schema and aggregates mismatches. From v1.17 a
@@ -327,6 +344,10 @@ export interface DriftEvent {
    * status-aware assertion.
    */
   part: string;
+  /**
+   * At most 20 undeclared fields and 200 issues of each other kind per event;
+   * field names are cut at 128 characters (v1.21).
+   */
   issues: DriftIssue[];
   /** ms epoch */
   sampledAt: number;
@@ -446,7 +467,15 @@ export interface DriftReport {
     kinds: Record<string, number>;
     /** Issue weight per contract part — `body`, `query` and `response` (v1.17). */
     parts: Record<string, number>;
+    /** Occurrences per field name, for up to 200 names of each issue kind. */
     fields: Record<string, number>;
+    /**
+     * The latest issue seen on each name in `fields` (v1.21). Custom stores may
+     * omit it; the docs UI then falls back to `samples`.
+     */
+    fieldDetails?: Record<string, { kind: string; part: string; expected?: string; got?: string }>;
+    /** Occurrences on field names past that limit (v1.21). Custom stores may omit it. */
+    otherFields?: number;
     firstSeen: number;
     lastSeen: number;
     samples: Array<{ sampledAt: number; part: string; issues: DriftIssue[] }>;
@@ -588,6 +617,7 @@ export interface NormalizedConfig {
     webhooks: Record<string, CallbackDef> | null;
   };
   headHtml: string | null;
+  ui: { theme: UiTheme };
   drift: {
     enabled: boolean;
     sampleRate: number;
