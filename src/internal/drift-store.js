@@ -228,9 +228,7 @@ function createMemoryStore(config) {
    * cannot hide a declared field that goes missing later.
    */
   function countField(entry, issue, part, count) {
-    // Own-property check: a field called `constructor` must not read the
-    // inherited function and turn the counter into a string.
-    if (Object.prototype.hasOwnProperty.call(entry.fields, issue.field)) {
+    if (issue.field in entry.fields) {
       entry.fields[issue.field] += count;
       entry.fieldDetails[issue.field] = detailOf(issue, part);
       return;
@@ -287,8 +285,10 @@ function createMemoryStore(config) {
         // the same key set for every route. `record` still uses `|| 0`, so an
         // unknown part from an external caller widens the map instead of failing.
         parts: { body: 0, query: 0, response: 0 },
-        fields: {}, // field -> count, bounded by countField
-        fieldDetails: {}, // field -> its latest issue, same keys as `fields`
+        // No prototype: keys are payload field names, and `__proto__` is one a
+        // client can send.
+        fields: Object.create(null), // field -> count, bounded by countField
+        fieldDetails: Object.create(null), // field -> its latest issue, same keys as `fields`
         fieldNames: new Map(), // issue kind -> distinct names held in `fields`
         otherFields: 0, // occurrences on names past the limit
         firstSeen: event.sampledAt,
@@ -341,6 +341,8 @@ function createMemoryStore(config) {
   function report() {
     /** @type {Array<object>} */
     const list = [];
+    // `fromEntries` for the two maps keyed by field name: it keeps a field called
+    // `__proto__`, which `Object.assign` would drop.
     for (const entry of routes.values()) {
       list.push({
         method: entry.method,
@@ -348,8 +350,8 @@ function createMemoryStore(config) {
         total: entry.total,
         kinds: Object.assign({}, entry.kinds),
         parts: Object.assign({}, entry.parts),
-        fields: Object.assign({}, entry.fields),
-        fieldDetails: Object.assign({}, entry.fieldDetails),
+        fields: Object.fromEntries(Object.entries(entry.fields)),
+        fieldDetails: Object.fromEntries(Object.entries(entry.fieldDetails)),
         otherFields: entry.otherFields,
         firstSeen: entry.firstSeen,
         lastSeen: entry.lastSeen,

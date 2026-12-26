@@ -97,6 +97,17 @@ test('a field named after an Object.prototype member counts as a number', () => 
   assert.equal(store.report().routes[0].fields.constructor, 2);
 });
 
+test('a field named __proto__ is counted like any other and does not use up the limit', () => {
+  const store = silentStore();
+  for (let i = 0; i < 250; i++) record(store, [{ kind: 'unexpected-field', field: '__proto__', got: 'number' }]);
+  record(store, [{ kind: 'unexpected-field', field: 'legacy_field', got: 'string' }]);
+  const [route] = store.report().routes;
+  assert.deepEqual(Object.entries(route.fields), [['__proto__', 250], ['legacy_field', 1]]);
+  assert.deepEqual(Object.keys(route.fieldDetails), ['__proto__', 'legacy_field']);
+  assert.equal(route.otherFields, 0);
+  assert.equal(Object.getPrototypeOf(route.fieldDetails), Object.prototype);
+});
+
 test('console warnings stop at a fixed number and say so once', () => {
   _resetWarnDedup();
   const store = createMemoryStore({ logLevel: 'warn' });

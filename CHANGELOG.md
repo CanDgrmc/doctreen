@@ -70,7 +70,8 @@ request.
   `contractHash` and `docHash` once for apps with such a mount.
 - A route description containing `</script>` broke the docs page.
 - Zod validators were serialised into the docs page.
-- A drifted field named `constructor` turned its counter into a string.
+- A drifted field named `constructor` turned its counter into a string, and one
+  named `__proto__` was never listed.
 
 ## [1.20.0] — 2026-11-10
 
